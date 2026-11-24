@@ -1,0 +1,14 @@
+{
+  "name": "lostimer",
+  "private": true,
+  "description": "A functional countdown timer and fan tribute to the Swan Station from LOST.",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "brand": "node scripts/brand/brand.ts"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.1"
+  }
+}

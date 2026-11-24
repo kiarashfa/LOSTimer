@@ -1,0 +1,3 @@
+Fonts used by the social card generator (scripts/brand). Each is distributed under its own
+licence, reproduced below. They are used only to draw the card image and are not served by the site.
+

@@ -1,14 +1,12 @@
 /* ============================================
    LOSTimer — tools/serve.cjs
 
-   Local preview server. Serves the repo under the same base path GitHub
+   Local preview server. Serves public/ under the same base path GitHub
    Pages uses, so base-path mistakes show up locally instead of in production:
 
        http://localhost:4173/LOSTimer/
 
-   It also serves 404.html (with a real 404 status) for missing paths, and
-   accepts POST /__save?name=<repo-relative path> to write a binary body to
-   disk — that is how tools/og-generate.html saves the social images.
+   It also serves 404.html (with a real 404 status) for missing paths.
 
    Usage:  node tools/serve.cjs
    Dev-only. Nothing here ships to visitors.
@@ -20,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const url = require('url');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '..', 'public');
 const BASE = '/LOSTimer';
 const PORT = 4173;
 
@@ -43,26 +41,6 @@ const TYPES = {
 
 http.createServer((req, res) => {
   const u = url.parse(req.url, true);
-
-  if (req.method === 'POST' && u.pathname.endsWith('/__save')) {
-    const name = u.query.name;
-    if (!name || !/^[A-Za-z0-9._\-/]+$/.test(name) || name.indexOf('..') !== -1) {
-      res.writeHead(400);
-      return res.end('bad name');
-    }
-    const chunks = [];
-    req.on('data', c => chunks.push(c));
-    req.on('end', () => {
-      const body = Buffer.concat(chunks);
-      const out = path.join(ROOT, name);
-      fs.mkdirSync(path.dirname(out), { recursive: true });
-      fs.writeFileSync(out, body);
-      console.log('WROTE ' + name + ' (' + body.length + ' bytes)');
-      res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('ok ' + body.length + ' bytes');
-    });
-    return;
-  }
 
   let p = decodeURIComponent(u.pathname);
   if (p.indexOf(BASE) === 0) p = p.slice(BASE.length);

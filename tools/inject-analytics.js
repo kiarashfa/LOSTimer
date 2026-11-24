@@ -16,9 +16,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '..', 'public');
 const TAG = '<script async src="analytics.js"></script>';
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'fonts', 'soundfx', 'tools']);
+const SKIP_DIRS = new Set(['fonts', 'soundfx']);
 
 function htmlFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
