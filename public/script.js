@@ -2,33 +2,33 @@
    THE SWAN STATION — script.js  v1.0.0
    DHARMA Initiative Computing System
    ============================================ */
-(function() {
+(function () {
   'use strict';
 
   // ── CONFIG ──
   const DEFAULT_MINUTES = 108;
-  const CORRECT_NUMS    = [4,8,15,16,23,42];
-  const WARN_AT         = 4 * 60;   // seconds
-  const STORAGE_KEY     = 'swan_v3';
+  const CORRECT_NUMS = [4, 8, 15, 16, 23, 42];
+  const WARN_AT = 4 * 60; // seconds
+  const STORAGE_KEY = 'swan_v3';
   // First commit year, pinned. Never derive this from git at build time.
   const COPYRIGHT_START_YEAR = 2026;
-  const MUTE_KEY        = 'swan_muted_v1';
+  const MUTE_KEY = 'swan_muted_v1';
 
   // ── STATE ──
-  let totalSeconds   = DEFAULT_MINUTES * 60;
-  let remaining      = totalSeconds;
-  let isRunning      = false;
-  let isFailure      = false;
-  let activeNav      = 'home';
-  let soundEnabled   = false;
-  let muted          = false;       // user-toggled mute via the timer-frame button
-  let timerInterval  = null;
-  let beepInterval   = null;       // plays beep.mp3 every 2s when remaining <= 4:00
-  let alarmLoopInterval = null;    // plays alarm.mp3 every 1.5s when remaining <= 1:00
-  let alarmLoopRate     = 0;       // current alarm interval in ms (0 = not running)
+  let totalSeconds = DEFAULT_MINUTES * 60;
+  let remaining = totalSeconds;
+  let isRunning = false;
+  let isFailure = false;
+  let activeNav = 'home';
+  let soundEnabled = false;
+  let muted = false; // user-toggled mute via the timer-frame button
+  let timerInterval = null;
+  let beepInterval = null; // plays beep.mp3 every 2s when remaining <= 4:00
+  let alarmLoopInterval = null; // plays alarm.mp3 every 1.5s when remaining <= 1:00
+  let alarmLoopRate = 0; // current alarm interval in ms (0 = not running)
 
   // ── DIGIT STATE (alt-style: track current char per tile) ──
-  const flapState = { m1:'1', m2:'0', m3:'8', s1:'0', s2:'0' };
+  const flapState = { m1: '1', m2: '0', m3: '8', s1: '0', s2: '0' };
 
   // ── CHAT STATE (Michael/Walt "hello" sequence) ──
   let chatActive = false;
@@ -38,7 +38,7 @@
   //   2 = waiting for "are you alone?" reply (yes / yeah / sure / "i am")
   //   3 = any reply triggers the cut-off line ("You need to com…")
   //   4 = locked; waiting out the 5s pause before auto-returning to home
-  let chatStep   = 0;
+  let chatStep = 0;
   let chatTimeoutId = null;
 
   // ── INVALID INPUT TRACKING ──
@@ -50,19 +50,19 @@
   // All sample files live in assets/. Each gets a pool of Audio objects so
   // rapid repeated playback (e.g. fast typing) doesn't get cut off.
   const SAMPLE_DEFS = {
-    tick:     { src: 'soundfx/tick.mp3',     vol: 0.50, pool: 2 },
-    beep:     { src: 'soundfx/beep.mp3',     vol: 0.55, pool: 2 },
-    alarm:    { src: 'soundfx/alarm.mp3',    vol: 0.10, pool: 2 },
-    keyboard: { src: 'soundfx/keyboard.mp3', vol: 0.40, pool: 6 },
-    reset:    { src: 'soundfx/reset.mp3',    vol: 0.75, pool: 1 },
-    shuffle:  { src: 'soundfx/shuffle.mp3',  vol: 0.75, pool: 1 },
-    menu:     { src: 'soundfx/menu.mp3',     vol: 0.75, pool: 1 },
-    sysfail:  { src: 'soundfx/sysfail.mp3',  vol: 0.90, pool: 1 },
-    gear:     { src: 'soundfx/gear.mp3',     vol: 0.99, pool: 1 },
-    wrong:    { src: 'soundfx/wrong.mp3',    vol: 0.45, pool: 2 },
-    transm:   { src: 'soundfx/transm.mp3',   vol: 0.50, pool: 6 },
+    tick: { src: 'soundfx/tick.mp3', vol: 0.5, pool: 2 },
+    beep: { src: 'soundfx/beep.mp3', vol: 0.55, pool: 2 },
+    alarm: { src: 'soundfx/alarm.mp3', vol: 0.1, pool: 2 },
+    keyboard: { src: 'soundfx/keyboard.mp3', vol: 0.4, pool: 6 },
+    reset: { src: 'soundfx/reset.mp3', vol: 0.75, pool: 1 },
+    shuffle: { src: 'soundfx/shuffle.mp3', vol: 0.75, pool: 1 },
+    menu: { src: 'soundfx/menu.mp3', vol: 0.75, pool: 1 },
+    sysfail: { src: 'soundfx/sysfail.mp3', vol: 0.9, pool: 1 },
+    gear: { src: 'soundfx/gear.mp3', vol: 0.99, pool: 1 },
+    wrong: { src: 'soundfx/wrong.mp3', vol: 0.45, pool: 2 },
+    transm: { src: 'soundfx/transm.mp3', vol: 0.5, pool: 6 },
   };
-  const samples = {};       // name -> { pool: [Audio,...], idx, vol }
+  const samples = {}; // name -> { pool: [Audio,...], idx, vol }
 
   function preloadSamples() {
     Object.entries(SAMPLE_DEFS).forEach(([name, def]) => {
@@ -86,8 +86,13 @@
     try {
       audio.currentTime = 0;
       const p = audio.play();
-      if (p && typeof p.catch === 'function') p.catch(() => { /* autoplay blocked, ignore */ });
-    } catch (e) { /* swallow */ }
+      if (p && typeof p.catch === 'function')
+        p.catch(() => {
+          /* autoplay blocked, ignore */
+        });
+    } catch (e) {
+      /* swallow */
+    }
   }
 
   // ── Beep / Alarm loops ─────────────────────────────────────────────
@@ -98,7 +103,10 @@
     beepInterval = setInterval(() => playSample('beep'), 2250);
   }
   function stopBeepLoop() {
-    if (beepInterval) { clearInterval(beepInterval); beepInterval = null; }
+    if (beepInterval) {
+      clearInterval(beepInterval);
+      beepInterval = null;
+    }
   }
   function startAlarmLoop(intervalMs) {
     intervalMs = intervalMs || 1500;
@@ -116,11 +124,17 @@
     alarmLoopInterval = setInterval(() => playSample('alarm'), intervalMs);
   }
   function stopAlarmLoop() {
-    if (alarmLoopInterval) { clearInterval(alarmLoopInterval); alarmLoopInterval = null; }
+    if (alarmLoopInterval) {
+      clearInterval(alarmLoopInterval);
+      alarmLoopInterval = null;
+    }
     alarmLoopRate = 0;
   }
   // Convenience for callers that need to stop everything (resetTimer, triggerFailure).
-  function stopAlarm() { stopBeepLoop(); stopAlarmLoop(); }
+  function stopAlarm() {
+    stopBeepLoop();
+    stopAlarmLoop();
+  }
 
   // Called every second from the timer; picks the right loop for current time.
   function updateAudioLoops() {
@@ -171,15 +185,23 @@
   // ═══════════════════════════════════════════════════════════════════
 
   // Track the current in-flight animation so it can be cancelled or skipped.
-  let _twActive = null;   // { skip: fn(), cancel: fn() } or null
+  let _twActive = null; // { skip: fn(), cancel: fn() } or null
 
   function typewriterCancel() {
-    if (_twActive) { _twActive.cancel(); _twActive = null; }
+    if (_twActive) {
+      _twActive.cancel();
+      _twActive = null;
+    }
   }
   function typewriterSkip() {
-    if (_twActive) { _twActive.skip(); _twActive = null; }
+    if (_twActive) {
+      _twActive.skip();
+      _twActive = null;
+    }
   }
-  function typewriterIsActive() { return !!_twActive; }
+  function typewriterIsActive() {
+    return !!_twActive;
+  }
 
   // Walk an HTML string and produce a flat ordered sequence of "tokens":
   //   { type: 'char', char: 'A', parents: [openTag, openTag, ...] }   ← paced
@@ -189,7 +211,7 @@
   function tokenizeHtml(html) {
     const tokens = [];
     let i = 0;
-    const openTags = [];   // stack of tag-open strings, e.g. ['<span class="text-amber">']
+    const openTags = []; // stack of tag-open strings, e.g. ['<span class="text-amber">']
 
     while (i < html.length) {
       const ch = html[i];
@@ -197,10 +219,14 @@
       if (ch === '<') {
         // Find matching '>'
         const end = html.indexOf('>', i);
-        if (end === -1) { i = html.length; break; }
+        if (end === -1) {
+          i = html.length;
+          break;
+        }
         const tag = html.substring(i, end + 1);
         const isClosing = tag.startsWith('</');
-        const isSelfClosing = /<(br|hr|img|input|meta|link)\b[^>]*\/?>/i.test(tag) || tag.endsWith('/>');
+        const isSelfClosing =
+          /<(br|hr|img|input|meta|link)\b[^>]*\/?>/i.test(tag) || tag.endsWith('/>');
         // For closing tags, pop the open stack BEFORE recording parents,
         // so the parents snapshot reflects state AFTER this close.
         if (isClosing) openTags.pop();
@@ -211,7 +237,11 @@
         // HTML entity — treat as a single char unit.
         const end = html.indexOf(';', i);
         if (end !== -1 && end - i < 10) {
-          tokens.push({ type: 'char', char: html.substring(i, end + 1), parents: openTags.slice() });
+          tokens.push({
+            type: 'char',
+            char: html.substring(i, end + 1),
+            parents: openTags.slice(),
+          });
           i = end + 1;
         } else {
           tokens.push({ type: 'char', char: ch, parents: openTags.slice() });
@@ -240,18 +270,21 @@
     typewriterCancel();
     if (!element) return Promise.resolve();
 
-    const opts = Object.assign({
-      speed: 30,
-      jitter: 0,
-      punctuationPause: false,
-      showCursor: true,
-      cursorChar: '▮',
-      scrollEl: null,
-      tickSound: false,
-      tickEvery: 3,            // play tick sample every Nth char
-      tickSampleName: 'keyboard',
-      onComplete: null,
-    }, options || {});
+    const opts = Object.assign(
+      {
+        speed: 30,
+        jitter: 0,
+        punctuationPause: false,
+        showCursor: true,
+        cursorChar: '▮',
+        scrollEl: null,
+        tickSound: false,
+        tickEvery: 3, // play tick sample every Nth char
+        tickSampleName: 'keyboard',
+        onComplete: null,
+      },
+      options || {},
+    );
 
     // 'still' mode shortcut — render instantly with no cursor.
     if (opts.speed <= 0) {
@@ -272,18 +305,16 @@
     // the current insertion point — BEFORE any auto-closing tags — so
     // it visually follows the typing head inside the correct span(s).
     let visibleHtml = '';
-    const cursorHtml = opts.showCursor
-      ? `<span class="tw-cursor">${opts.cursorChar}</span>`
-      : '';
-    element.innerHTML = cursorHtml;     // cursor shown immediately
+    const cursorHtml = opts.showCursor ? `<span class="tw-cursor">${opts.cursorChar}</span>` : '';
+    element.innerHTML = cursorHtml; // cursor shown immediately
 
     const scrollFn = () => {
       if (opts.scrollEl) opts.scrollEl.scrollTop = opts.scrollEl.scrollHeight;
     };
 
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       function finish() {
-        element.innerHTML = html;       // ensure exact final state, no cursor
+        element.innerHTML = html; // ensure exact final state, no cursor
         scrollFn();
         if (_twActive && _twActive._token === token) _twActive = null;
         if (opts.onComplete) opts.onComplete();
@@ -292,28 +323,37 @@
 
       function skip() {
         cancelled = true;
-        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
         finish();
       }
 
       function cancel() {
         cancelled = true;
-        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
         // Leave element in whatever state it is — caller will overwrite.
         resolve();
       }
 
-      const token = {};   // identity object for ownership check
+      const token = {}; // identity object for ownership check
       _twActive = { skip, cancel, _token: token };
 
       function render() {
         // Compute the closing-tag string for any currently-open parents.
         const lastTok = tokens[idx - 1];
         const parents = lastTok ? lastTok.parents : [];
-        const openClosers = parents.map(openTag => {
-          const m = openTag.match(/^<\s*([a-zA-Z][a-zA-Z0-9]*)/);
-          return m ? `</${m[1]}>` : '';
-        }).reverse().join('');
+        const openClosers = parents
+          .map((openTag) => {
+            const m = openTag.match(/^<\s*([a-zA-Z][a-zA-Z0-9]*)/);
+            return m ? `</${m[1]}>` : '';
+          })
+          .reverse()
+          .join('');
         // Cursor sits INSIDE the open span(s), right after the last char.
         element.innerHTML = visibleHtml + cursorHtml + openClosers;
         scrollFn();
@@ -326,7 +366,10 @@
           visibleHtml += tokens[idx].html;
           idx++;
         }
-        if (idx >= tokens.length) { finish(); return; }
+        if (idx >= tokens.length) {
+          finish();
+          return;
+        }
 
         const tok = tokens[idx++];
         visibleHtml += tok.char;
@@ -355,45 +398,58 @@
 
   // Presets — pass any of these names to setScreen via SCREEN_MODES.
   typewriter.modes = {
-    type:   { speed: 40, jitter: 15, punctuationPause: true,  showCursor: true,  tickSound: true,  tickEvery: 1 },
-    stream: { speed: 10, jitter: 0,  punctuationPause: false, showCursor: true,  tickSound: false                 },
-    fast:   { speed: 4,  jitter: 0,  punctuationPause: false, showCursor: true,  tickSound: false                 },
-    still:  { speed: 0,  jitter: 0,  punctuationPause: false, showCursor: false, tickSound: false                 },
+    type: {
+      speed: 40,
+      jitter: 15,
+      punctuationPause: true,
+      showCursor: true,
+      tickSound: true,
+      tickEvery: 1,
+    },
+    stream: { speed: 10, jitter: 0, punctuationPause: false, showCursor: true, tickSound: false },
+    fast: { speed: 4, jitter: 0, punctuationPause: false, showCursor: true, tickSound: false },
+    still: { speed: 0, jitter: 0, punctuationPause: false, showCursor: false, tickSound: false },
   };
 
-  // Per-screen mode mapping. 
+  // Per-screen mode mapping.
   // null means "do not touch" (screen handles its own rendering)
   const SCREEN_MODES = {
-    home:           'still',
-    communication:  'still',
-    instructions:   'stream',
-    faq:            'fast',
-    about:          'fast',
-    lockout:        'stream',
-    hello:          'still',     // intro line types in; chat replies use 'type' separately
-    orientation:    null,
-    failure:        null,
-    'failure-end':  null,
+    home: 'still',
+    communication: 'still',
+    instructions: 'stream',
+    faq: 'fast',
+    about: 'fast',
+    lockout: 'stream',
+    hello: 'still', // intro line types in; chat replies use 'type' separately
+    orientation: null,
+    failure: null,
+    'failure-end': null,
   };
-
-
 
   // ── PERSISTENCE ──
   function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ totalSeconds, remaining, isRunning, savedAt: Date.now() })); } catch(e){}
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ totalSeconds, remaining, isRunning, savedAt: Date.now() }),
+      );
+    } catch (e) {}
   }
   function loadState() {
     try {
       const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (!d) return;
-      totalSeconds = d.totalSeconds || DEFAULT_MINUTES*60;
+      totalSeconds = d.totalSeconds || DEFAULT_MINUTES * 60;
       if (d.isRunning && d.savedAt) {
-        remaining = Math.max(0, (d.remaining||totalSeconds) - Math.floor((Date.now()-d.savedAt)/1000));
+        remaining = Math.max(
+          0,
+          (d.remaining || totalSeconds) - Math.floor((Date.now() - d.savedAt) / 1000),
+        );
       } else {
         remaining = d.remaining || totalSeconds;
       }
       isRunning = d.isRunning || false;
-    } catch(e){}
+    } catch (e) {}
   }
 
   // ── FLIP DIGIT (split-flap: top flap folds down to reveal new digit) ──
@@ -410,11 +466,11 @@
     // 2. Top half shows the NEW digit (it's what's "behind" the flap)
     topHalf.textContent = newChar;
     // 3. Flap shows the OLD digit and folds down over the top half
-    flapText.textContent = flapState[id.replace('fd-','')];
+    flapText.textContent = flapState[id.replace('fd-', '')];
 
     // Trigger animation
     flap.classList.remove('flipping');
-    void flap.offsetWidth;  // reflow
+    void flap.offsetWidth; // reflow
     flap.style.display = 'block';
     flap.classList.add('flipping');
 
@@ -423,45 +479,53 @@
       flap.style.display = 'none';
     }, 500);
 
-    flapState[id.replace('fd-','')] = newChar;
+    flapState[id.replace('fd-', '')] = newChar;
   }
 
   // ── SHUFFLE ENGINE (Deceleration Roulette) ─────────────────────────
   // All tiles spin fast then independently decelerate, each locking at
   // its own moment. Used for both reset-to-numbers and failure-to-glyphs.
 
-  const TILE_IDS   = ['fd-m1','fd-m2','fd-m3','fd-s1','fd-s2'];
-  const TILE_KEYS  = ['m1','m2','m3','s1','s2'];
+  const TILE_IDS = ['fd-m1', 'fd-m2', 'fd-m3', 'fd-s1', 'fd-s2'];
+  const TILE_KEYS = ['m1', 'm2', 'm3', 's1', 's2'];
   const DIGIT_CHARS = '0123456789';
   // Hieroglyph settle order (show-accurate): 4th → 5th → 2nd → 1st → 3rd
   // As tile indices: s1=3, s2=4, m2=1, m1=0, m3=2
-  const GLYPH_ORDER  = [3, 4, 1, 0, 2];
+  const GLYPH_ORDER = [3, 4, 1, 0, 2];
   // Real Gardiner signs: S29 cloth, Z7 spiral, U29 fire drill, G1 vulture, Z5 stick
-  const GLYPH_CHARS  = ['𓋴','𓍢','𓍘','𓄿','𓏱'];
+  const GLYPH_CHARS = ['𓋴', '𓍢', '𓍘', '𓄿', '𓏱'];
   // First 3 (minutes): red on dark.  Last 2 (seconds): black on red.
-  const GLYPH_TILE_CLASSES = ['glyph-tile','glyph-tile','glyph-tile','glyph-tile-inv','glyph-tile-inv'];
+  const GLYPH_TILE_CLASSES = [
+    'glyph-tile',
+    'glyph-tile',
+    'glyph-tile',
+    'glyph-tile-inv',
+    'glyph-tile-inv',
+  ];
   // Per-glyph sizing classes
-  const GLYPH_SIZE_CLASSES = ['glyph-s29','glyph-z7','glyph-u29','glyph-g1','glyph-z5'];
+  const GLYPH_SIZE_CLASSES = ['glyph-s29', 'glyph-z7', 'glyph-u29', 'glyph-g1', 'glyph-z5'];
 
   // Active shuffle state so we can cancel mid-flight.
   let shuffleActive = false;
 
   function randomDigitExcept(except) {
     let d;
-    do { d = DIGIT_CHARS[Math.floor(Math.random() * 10)]; } while (d === except);
+    do {
+      d = DIGIT_CHARS[Math.floor(Math.random() * 10)];
+    } while (d === except);
     return d;
   }
 
   // Fast flip — same split-flap mechanic but uses the quicker CSS class.
   function shuffleFlip(tile, oldChar, newChar) {
-    const topHalf    = tile.querySelector('.top-half .digit-text');
+    const topHalf = tile.querySelector('.top-half .digit-text');
     const bottomHalf = tile.querySelector('.bottom-half .digit-text');
-    const flap       = tile.querySelector('.flap');
-    const flapText   = flap.querySelector('.digit-text');
+    const flap = tile.querySelector('.flap');
+    const flapText = flap.querySelector('.digit-text');
 
-    topHalf.textContent    = newChar;
+    topHalf.textContent = newChar;
     bottomHalf.textContent = newChar;
-    flapText.textContent   = oldChar;
+    flapText.textContent = oldChar;
 
     flap.classList.remove('flipping', 'flipping-fast');
     void flap.offsetWidth;
@@ -478,16 +542,16 @@
   // targets: array of 5 chars. duration: ms. onDone: callback.
   function shuffleToValue(targets, duration, onDone) {
     shuffleActive = true;
-    const tiles   = TILE_IDS.map(id => document.getElementById(id));
-    const current = TILE_KEYS.map(k => flapState[k]);
-    const settled = [false,false,false,false,false];
+    const tiles = TILE_IDS.map((id) => document.getElementById(id));
+    const current = TILE_KEYS.map((k) => flapState[k]);
+    const settled = [false, false, false, false, false];
 
     // Settle order for reset: left to right.
     const settleOrder = [0, 1, 2, 3, 4];
     const settleSpacing = duration * 0.12;
     const settleTimes = [];
     settleOrder.forEach((tileIdx, orderIdx) => {
-      settleTimes[tileIdx] = (duration * 0.45) + orderIdx * settleSpacing;
+      settleTimes[tileIdx] = duration * 0.45 + orderIdx * settleSpacing;
     });
 
     // Repeating shuffle sound.
@@ -533,14 +597,14 @@
   // Each tile gets .glyph-tile class the moment it locks.
   function shuffleToGlyphs(duration, onDone) {
     shuffleActive = true;
-    const tiles   = TILE_IDS.map(id => document.getElementById(id));
-    const current = TILE_KEYS.map(k => flapState[k]);
-    const settled = [false,false,false,false,false];
+    const tiles = TILE_IDS.map((id) => document.getElementById(id));
+    const current = TILE_KEYS.map((k) => flapState[k]);
+    const settled = [false, false, false, false, false];
 
     // Settle timing spread across duration in GLYPH_ORDER.
     const settleSpacing = (duration * 0.5) / (GLYPH_ORDER.length - 1);
-    const settleStart   = duration * 0.4;
-    const settleTimes   = [];
+    const settleStart = duration * 0.4;
+    const settleTimes = [];
     GLYPH_ORDER.forEach((tileIdx, orderIdx) => {
       settleTimes[tileIdx] = settleStart + orderIdx * settleSpacing;
     });
@@ -596,17 +660,17 @@
       const tile = document.getElementById(id);
       if (tile) {
         tile.classList.remove('glyph-tile', 'glyph-tile-inv');
-        GLYPH_SIZE_CLASSES.forEach(c => tile.classList.remove(c));
+        GLYPH_SIZE_CLASSES.forEach((c) => tile.classList.remove(c));
       }
     });
   }
 
   function renderTime(mins, secs) {
-    const mm = String(Math.max(0,Math.min(999,mins))).padStart(3,'0');
-    const ss = String(Math.max(0,Math.min(59,secs))).padStart(2,'0');
-    const target = { m1:mm[0], m2:mm[1], m3:mm[2], s1:ss[0], s2:ss[1] };
-    Object.entries(target).forEach(([k,v]) => {
-      if (flapState[k] !== v) flipDigit('fd-'+k, v);
+    const mm = String(Math.max(0, Math.min(999, mins))).padStart(3, '0');
+    const ss = String(Math.max(0, Math.min(59, secs))).padStart(2, '0');
+    const target = { m1: mm[0], m2: mm[1], m3: mm[2], s1: ss[0], s2: ss[1] };
+    Object.entries(target).forEach(([k, v]) => {
+      if (flapState[k] !== v) flipDigit('fd-' + k, v);
     });
 
     // Alarm visual cue at 4:00 — red pulse on the housing.
@@ -619,19 +683,19 @@
 
   function renderTimeDirect(mins, secs) {
     // Set without animation (initial load) — update both halves directly
-    const mm = String(Math.max(0,Math.min(999,mins))).padStart(3,'0');
-    const ss = String(Math.max(0,Math.min(59,secs))).padStart(2,'0');
-    ['m1','m2','m3'].forEach((k,i) => {
-      const tile = document.getElementById('fd-'+k);
+    const mm = String(Math.max(0, Math.min(999, mins))).padStart(3, '0');
+    const ss = String(Math.max(0, Math.min(59, secs))).padStart(2, '0');
+    ['m1', 'm2', 'm3'].forEach((k, i) => {
+      const tile = document.getElementById('fd-' + k);
       if (tile) {
-        tile.querySelectorAll('.digit-text').forEach(el => el.textContent = mm[i]);
+        tile.querySelectorAll('.digit-text').forEach((el) => (el.textContent = mm[i]));
         flapState[k] = mm[i];
       }
     });
-    ['s1','s2'].forEach((k,i) => {
-      const tile = document.getElementById('fd-'+k);
+    ['s1', 's2'].forEach((k, i) => {
+      const tile = document.getElementById('fd-' + k);
       if (tile) {
-        tile.querySelectorAll('.digit-text').forEach(el => el.textContent = ss[i]);
+        tile.querySelectorAll('.digit-text').forEach((el) => (el.textContent = ss[i]));
         flapState[k] = ss[i];
       }
     });
@@ -649,13 +713,16 @@
       if (elapsed >= 1) {
         remaining = Math.max(0, remaining - elapsed);
         lastTick += elapsed * 1000;
-        renderTime(Math.floor(remaining/60), remaining%60);
+        renderTime(Math.floor(remaining / 60), remaining % 60);
         // Tick once per real second (collapse if multiple seconds elapsed).
         if (remaining > 0 && !isFailure) playSample('tick');
         // Manage beep / alarm loops based on remaining time.
         updateAudioLoops();
         saveState();
-        if (remaining === 0) { clearInterval(timerInterval); triggerFailure(); }
+        if (remaining === 0) {
+          clearInterval(timerInterval);
+          triggerFailure();
+        }
       }
     }, 250);
   }
@@ -666,12 +733,12 @@
     cancelShuffle();
     // Cancel any in-flight failure-end stream
     if (typeof failureStreamTimeouts !== 'undefined') {
-      failureStreamTimeouts.forEach(id => clearTimeout(id));
+      failureStreamTimeouts.forEach((id) => clearTimeout(id));
       failureStreamTimeouts = [];
     }
     // Cancel any pending steps of the failure sequence (overlay, glitch,
     // screen swaps) so they can't fire after the timer has been reset.
-    failureSeqTimeouts.forEach(id => clearTimeout(id));
+    failureSeqTimeouts.forEach((id) => clearTimeout(id));
     failureSeqTimeouts = [];
     document.getElementById('failure-overlay').classList.remove('active');
     document.getElementById('monitor-screen').classList.remove('glitch');
@@ -689,7 +756,9 @@
     const targets = [mm[0], mm[1], mm[2], ss[0], ss[1]];
 
     document.getElementById('timer-info').textContent =
-      Math.floor(totalSeconds/60) + ':00 ' + (totalSeconds === DEFAULT_MINUTES*60 ? 'DEFAULT' : 'CUSTOM');
+      Math.floor(totalSeconds / 60) +
+      ':00 ' +
+      (totalSeconds === DEFAULT_MINUTES * 60 ? 'DEFAULT' : 'CUSTOM');
 
     // Deceleration roulette shuffle (~2 seconds), then start the timer.
     shuffleToValue(targets, 1200, () => {
@@ -728,17 +797,33 @@
     // Overlay + glitch + screen swap happen on a fixed timeline alongside the shuffle.
     const overlay = document.getElementById('failure-overlay');
     // Short delay before overlay so the shuffle is underway and dramatic.
-    failureSeqTimeouts.push(setTimeout(() => { overlay.classList.add('active'); }, 2500));
-    failureSeqTimeouts.push(setTimeout(() => { document.getElementById('monitor-screen').classList.add('glitch'); }, 3000));
+    failureSeqTimeouts.push(
+      setTimeout(() => {
+        overlay.classList.add('active');
+      }, 2500),
+    );
+    failureSeqTimeouts.push(
+      setTimeout(() => {
+        document.getElementById('monitor-screen').classList.add('glitch');
+      }, 3000),
+    );
     playFailure();
-    failureSeqTimeouts.push(setTimeout(() => { setScreen('failure'); }, 4000));
-    failureSeqTimeouts.push(setTimeout(() => {
-      overlay.classList.remove('active');
-      document.getElementById('monitor-screen').classList.remove('glitch');
-      setScreen('failure-end');
-    }, FAILURE_END_AT));
+    failureSeqTimeouts.push(
+      setTimeout(() => {
+        setScreen('failure');
+      }, 4000),
+    );
+    failureSeqTimeouts.push(
+      setTimeout(() => {
+        overlay.classList.remove('active');
+        document.getElementById('monitor-screen').classList.remove('glitch');
+        setScreen('failure-end');
+      }, FAILURE_END_AT),
+    );
     const streamDuration = FAILURE_END_LINES.reduce((sum, [delay]) => sum + delay, 0);
-    failureSeqTimeouts.push(setTimeout(() => setFailureLock(false), FAILURE_END_AT + streamDuration));
+    failureSeqTimeouts.push(
+      setTimeout(() => setFailureLock(false), FAILURE_END_AT + streamDuration),
+    );
   }
 
   // ── SCREEN CONTENT ──
@@ -925,7 +1010,11 @@
     // handles this but we're being explicit).
     if (activeNav === 'orientation' && key !== 'orientation') {
       const prevVideo = document.getElementById('orient-video');
-      if (prevVideo) { try { prevVideo.pause(); } catch(e) {} }
+      if (prevVideo) {
+        try {
+          prevVideo.pause();
+        } catch (e) {}
+      }
     }
 
     activeNav = key;
@@ -1005,45 +1094,66 @@
 
     // Stream failure-end lines one by one for dramatic effect
     if (key === 'failure-end') {
-        streamFailureEnd();
+      streamFailureEnd();
     }
 
     // Update nav active
-    document.querySelectorAll('[data-nav]').forEach(el => {
+    document.querySelectorAll('[data-nav]').forEach((el) => {
       const li = el.closest('li');
       if (li) li.classList.toggle('active', el.dataset.nav === key);
     });
     // Scroll to bottom after render
     const scr = document.getElementById('screen-scroll');
-    if (scr) setTimeout(() => { scr.scrollTop = scr.scrollHeight; }, 30);
+    if (scr)
+      setTimeout(() => {
+        scr.scrollTop = scr.scrollHeight;
+      }, 30);
   }
-
 
   function printResponse(html) {
     const resp = document.getElementById('term-response');
     if (resp) {
       resp.innerHTML = html;
       const scr = document.getElementById('screen-scroll');
-      if (scr) setTimeout(() => scr.scrollTop = scr.scrollHeight, 30);
+      if (scr) setTimeout(() => (scr.scrollTop = scr.scrollHeight), 30);
     }
   }
 
   // ── CODE / COMMAND INPUT ──
   const COMMANDS = {
-    'home': 'home', 'h': 'home',
-    'communication': 'communication', 'communications': 'communication', 'comms': 'communication', 'comm': 'communication',
-    'instructions': 'instructions', 'instr': 'instructions', 'i': 'instructions', 'instruction': 'instructions',
-    'orientation': 'orientation', 'orient': 'orientation', 'video': 'orientation', 'o': 'orientation',
-    'faq': 'faq', 'help': 'faq', 'help me': 'faq',
-    'about': 'about',
-    'hello': 'hello', 'hi': 'hello',
+    home: 'home',
+    h: 'home',
+    communication: 'communication',
+    communications: 'communication',
+    comms: 'communication',
+    comm: 'communication',
+    instructions: 'instructions',
+    instr: 'instructions',
+    i: 'instructions',
+    instruction: 'instructions',
+    orientation: 'orientation',
+    orient: 'orientation',
+    video: 'orientation',
+    o: 'orientation',
+    faq: 'faq',
+    help: 'faq',
+    'help me': 'faq',
+    about: 'about',
+    hello: 'hello',
+    hi: 'hello',
   };
 
   function normalizeCode(str) {
-    return str.trim().replace(/\s+/g,' ').replace(/[^0-9 ]/g,'');
+    return str
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(/[^0-9 ]/g, '');
   }
   function checkCode(raw) {
-    const nums = normalizeCode(raw).split(' ').map(Number).filter(n => !isNaN(n) && n > 0);
+    const nums = normalizeCode(raw)
+      .split(' ')
+      .map(Number)
+      .filter((n) => !isNaN(n) && n > 0);
     return JSON.stringify(nums) === JSON.stringify(CORRECT_NUMS);
   }
 
@@ -1092,7 +1202,7 @@
 
     // Scroll so the user's line is visible while they wait for a reply.
     const scrAfterUser = document.getElementById('screen-scroll');
-    if (scrAfterUser) setTimeout(() => scrAfterUser.scrollTop = scrAfterUser.scrollHeight, 30);
+    if (scrAfterUser) setTimeout(() => (scrAfterUser.scrollTop = scrAfterUser.scrollHeight), 30);
 
     if (!replyHtml) return;
 
@@ -1133,21 +1243,29 @@
         target.innerHTML = replyHtml;
       } else if (replyOpts.slow) {
         // Faltering transmission — slower pace, more jitter, longer pauses.
-        typewriter(target, replyHtml, Object.assign({}, typewriter.modes.type, {
-          speed: 120,
-          jitter: 30,
-          tickSampleName: 'transm',
-          scrollEl: scr,
-        }));
+        typewriter(
+          target,
+          replyHtml,
+          Object.assign({}, typewriter.modes.type, {
+            speed: 120,
+            jitter: 30,
+            tickSampleName: 'transm',
+            scrollEl: scr,
+          }),
+        );
       } else {
         // Normal chat reply — uses transmission tick sound.
-        typewriter(target, replyHtml, Object.assign({}, typewriter.modes.type, {
-          tickSampleName: 'transm',
-          scrollEl: scr,
-        }));
+        typewriter(
+          target,
+          replyHtml,
+          Object.assign({}, typewriter.modes.type, {
+            tickSampleName: 'transm',
+            scrollEl: scr,
+          }),
+        );
       }
 
-      if (scr) setTimeout(() => scr.scrollTop = scr.scrollHeight, 30);
+      if (scr) setTimeout(() => (scr.scrollTop = scr.scrollHeight), 30);
     };
 
     if (delay > 0) {
@@ -1158,13 +1276,14 @@
   }
 
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => (
-      { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
-    ));
+    return String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
   }
 
-// Returns true if the normalized reply identifies the speaker as Michael.
-// Accepts variants but any other name (e.g. "i am jack") will NOT match.
+  // Returns true if the normalized reply identifies the speaker as Michael.
+  // Accepts variants but any other name (e.g. "i am jack") will NOT match.
   function matchIntroReply(n) {
     if (!n) return false;
     // "this is michael" (optionally followed by anything)
@@ -1205,13 +1324,19 @@
   function startChat() {
     chatActive = true;
     chatStep = 0;
-    if (chatTimeoutId) { clearTimeout(chatTimeoutId); chatTimeoutId = null; }
+    if (chatTimeoutId) {
+      clearTimeout(chatTimeoutId);
+      chatTimeoutId = null;
+    }
   }
 
   function endChat() {
     chatActive = false;
     chatStep = 0;
-    if (chatTimeoutId) { clearTimeout(chatTimeoutId); chatTimeoutId = null; }
+    if (chatTimeoutId) {
+      clearTimeout(chatTimeoutId);
+      chatTimeoutId = null;
+    }
   }
 
   // Handle a user reply while chat is active. Returns true if handled.
@@ -1224,7 +1349,10 @@
         appendChat(raw, 'Dad? is that you?', { slow: true, delay: 1200 });
         chatStep = 1;
       } else {
-        appendChat(raw, '<span class="text-dim">[NO RESPONSE]</span>', { instant: true, delay: 2200 });
+        appendChat(raw, '<span class="text-dim">[NO RESPONSE]</span>', {
+          instant: true,
+          delay: 2200,
+        });
       }
       return true;
     }
@@ -1235,7 +1363,10 @@
         appendChat(raw, 'Are you alone?', { slow: true, delay: 1900 });
         chatStep = 2;
       } else {
-        appendChat(raw, '<span class="text-dim">[NO RESPONSE]</span>', { instant: true, delay: 2200 });
+        appendChat(raw, '<span class="text-dim">[NO RESPONSE]</span>', {
+          instant: true,
+          delay: 2200,
+        });
       }
       return true;
     }
@@ -1243,10 +1374,16 @@
     if (chatStep === 2) {
       if (matchAloneReply(n)) {
         // Medium pause — he's looking over his shoulder.
-        appendChat(raw, "Can't talk long. They are coming back soon...", { slow: true, delay: 2200 });
+        appendChat(raw, "Can't talk long. They are coming back soon...", {
+          slow: true,
+          delay: 2200,
+        });
         chatStep = 3;
       } else {
-        appendChat(raw, '<span class="text-dim">[NO RESPONSE]</span>', { instant: true, delay: 2200 });
+        appendChat(raw, '<span class="text-dim">[NO RESPONSE]</span>', {
+          instant: true,
+          delay: 2200,
+        });
       }
       return true;
     }
@@ -1271,43 +1408,48 @@
     return false;
   }
 
-
   // Lines for the failure-end sequence. [delayBefore_ms, html]
   const FAILURE_END_LINES = [
-    [0,    `<span class="screen-line text-dim">... ... ...</span>`],
-    [800,  `<span class="screen-line"> </span>`],
-    [400,  `<span class="screen-line text-red">TIMER EXPIRED.</span>`],
-    [500,  `<span class="screen-line">The button was not pushed.</span>`],
+    [0, `<span class="screen-line text-dim">... ... ...</span>`],
+    [800, `<span class="screen-line"> </span>`],
+    [400, `<span class="screen-line text-red">TIMER EXPIRED.</span>`],
+    [500, `<span class="screen-line">The button was not pushed.</span>`],
     [1200, `<span class="screen-line"> </span>`],
-    [200,  `<span class="screen-line text-dim">The hieroglyphs lock into place.</span>`],
+    [200, `<span class="screen-line text-dim">The hieroglyphs lock into place.</span>`],
     [1100, `<span class="screen-line"> </span>`],
-    [200,  `<span class="screen-line">Beneath the floor... the anomaly stirs.</span>`],
-    [900,  `<span class="screen-line">A hum. Low. Then louder. Then everywhere.</span>`],
+    [200, `<span class="screen-line">Beneath the floor... the anomaly stirs.</span>`],
+    [900, `<span class="screen-line">A hum. Low. Then louder. Then everywhere.</span>`],
     [1500, `<span class="screen-line"> </span>`],
-    [0,    `<span class="screen-line">&nbsp;</span>`],
-    [200,  `<span class="screen-line text-red">[ FAILSAFE ENGAGED by Desmond ]</span>`],
+    [0, `<span class="screen-line">&nbsp;</span>`],
+    [200, `<span class="screen-line text-red">[ FAILSAFE ENGAGED by Desmond ]</span>`],
     [1800, `<span class="screen-line"> </span>`],
-    [400,  `<span class="screen-line text-amber">"I'll see you in another life, brother."</span>`],
+    [400, `<span class="screen-line text-amber">"I'll see you in another life, brother."</span>`],
     [1800, `<span class="screen-line"> </span>`],
-    [0,    `<span class="screen-line">&nbsp;</span>`],
-    [400,  `<span class="screen-line text-red blink">█ █ █ DISCHARGE █ █ █</span>`],
+    [0, `<span class="screen-line">&nbsp;</span>`],
+    [400, `<span class="screen-line text-red blink">█ █ █ DISCHARGE █ █ █</span>`],
     [9200, `<span class="screen-line"> </span>`],
-    [0,    `<span class="screen-line">&nbsp;</span>`],
-    [0,    `<span class="screen-line">&nbsp;</span>`],
+    [0, `<span class="screen-line">&nbsp;</span>`],
+    [0, `<span class="screen-line">&nbsp;</span>`],
     [1400, `<span class="screen-line"> </span>`],
-    [300,  `<span class="screen-line text-amber">You failed, but the island isn't done with you yet.</span>`],
-    [700,  `<span class="screen-line text-amber">We have to go back.</span>`],
-    [800,  `<span class="screen-line">&nbsp;</span>`],
-    [400,  `<span class="screen-line">Type <span class="text-amber" style="font-weight:bold">reset</span> to try again,</span>`],
-    [200,  `<span class="screen-line text-dim">or type home and use ⚙ to set a new duration</span>`],
-    [200,  `<span class="screen-line"> </span>`],
+    [
+      300,
+      `<span class="screen-line text-amber">You failed, but the island isn't done with you yet.</span>`,
+    ],
+    [700, `<span class="screen-line text-amber">We have to go back.</span>`],
+    [800, `<span class="screen-line">&nbsp;</span>`],
+    [
+      400,
+      `<span class="screen-line">Type <span class="text-amber" style="font-weight:bold">reset</span> to try again,</span>`,
+    ],
+    [200, `<span class="screen-line text-dim">or type home and use ⚙ to set a new duration</span>`],
+    [200, `<span class="screen-line"> </span>`],
   ];
 
   let failureStreamTimeouts = [];
 
   function streamFailureEnd() {
-  // Clear any prior pending lines (in case of re-entry)
-    failureStreamTimeouts.forEach(id => clearTimeout(id));
+    // Clear any prior pending lines (in case of re-entry)
+    failureStreamTimeouts.forEach((id) => clearTimeout(id));
     failureStreamTimeouts = [];
 
     const container = document.getElementById('failure-end-content');
@@ -1372,7 +1514,9 @@
       input.value = '';
       if (failureLocked) {
         playSample('wrong');
-        printResponse('<span class="text-red">&gt;: RESET LOCKED. FAILURE SEQUENCE IN PROGRESS.</span>');
+        printResponse(
+          '<span class="text-red">&gt;: RESET LOCKED. FAILURE SEQUENCE IN PROGRESS.</span>',
+        );
         return;
       }
       if (!isFailure) {
@@ -1408,12 +1552,16 @@
       // time).
       if (failureLocked) {
         playSample('wrong');
-        printResponse('<span class="text-red">&gt;: RESET LOCKED. FAILURE SEQUENCE IN PROGRESS.</span>');
+        printResponse(
+          '<span class="text-red">&gt;: RESET LOCKED. FAILURE SEQUENCE IN PROGRESS.</span>',
+        );
         return;
       }
       if (remaining > WARN_AT && !isFailure) {
         playSample('wrong');
-        printResponse('<span class="text-red">&gt;: PROCESSOR DISABLED UNTIL THE LAST 4 MIN.</span>');
+        printResponse(
+          '<span class="text-red">&gt;: PROCESSOR DISABLED UNTIL THE LAST 4 MIN.</span>',
+        );
         return;
       }
       invalidAttempts = 0;
@@ -1423,7 +1571,7 @@
       // Brief green-glow flash on the monitor (CSS animation, see .flash-accept).
       const scr = document.getElementById('monitor-screen');
       scr.classList.remove('flash-accept');
-      void scr.offsetWidth;            // reflow so the animation re-triggers
+      void scr.offsetWidth; // reflow so the animation re-triggers
       scr.classList.add('flash-accept');
     } else {
       input.value = '';
@@ -1446,51 +1594,93 @@
   // When only `l` is given, that's the sole label.
   const KB_ROWS = [
     // Row 1: number/symbol row + RESET on far right (no ESC here — ESC is row 2)
-    [{l:'!',s:'1',k:'1'},{l:'"',s:'2',k:'2'},{l:'#',s:'3',k:'3'},{l:'$',s:'4',k:'4'},
-     {l:'%',s:'5',k:'5'},{l:'&',s:'6',k:'6'},{l:"'",s:'7',k:'7'},{l:'(',s:'8',k:'8'},
-     {l:')',s:'9',k:'9'},{l:'',s:'0',k:'0'},{l:'*',s:':',k:':'},{l:'',s:'=',k:'='},
-     {l:'RESET',k:'Escape',c:'key-special key-w-1h'}],
+    [
+      { l: '!', s: '1', k: '1' },
+      { l: '"', s: '2', k: '2' },
+      { l: '#', s: '3', k: '3' },
+      { l: '$', s: '4', k: '4' },
+      { l: '%', s: '5', k: '5' },
+      { l: '&', s: '6', k: '6' },
+      { l: "'", s: '7', k: '7' },
+      { l: '(', s: '8', k: '8' },
+      { l: ')', s: '9', k: '9' },
+      { l: '', s: '0', k: '0' },
+      { l: '*', s: ':', k: ':' },
+      { l: '', s: '=', k: '=' },
+      { l: 'RESET', k: 'Escape', c: 'key-special key-w-1h' },
+    ],
 
     // Row 2: ESC, QWERTYUIOP, @, RPT, RETURN
-    [{l:'ESC',k:'Escape',c:'key-special key-w-1'},
-     {l:'Q',k:'q'},{l:'W',k:'w'},{l:'E',k:'e'},{l:'R',k:'r'},{l:'T',k:'t'},
-     {l:'Y',k:'y'},{l:'U',k:'u'},{l:'I',k:'i'},{l:'O',k:'o'},{l:'P',k:'p'},
-     {l:'@',k:'@'},{l:'RPT',k:'Repeat',c:'key-special'},
-     {l:'RETURN',k:'Enter',c:'key-special key-w-1h'}],
+    [
+      { l: 'ESC', k: 'Escape', c: 'key-special key-w-1' },
+      { l: 'Q', k: 'q' },
+      { l: 'W', k: 'w' },
+      { l: 'E', k: 'e' },
+      { l: 'R', k: 'r' },
+      { l: 'T', k: 't' },
+      { l: 'Y', k: 'y' },
+      { l: 'U', k: 'u' },
+      { l: 'I', k: 'i' },
+      { l: 'O', k: 'o' },
+      { l: 'P', k: 'p' },
+      { l: '@', k: '@' },
+      { l: 'RPT', k: 'Repeat', c: 'key-special' },
+      { l: 'RETURN', k: 'Enter', c: 'key-special key-w-1h' },
+    ],
 
     // Row 3: CTRL, ASDFGHJKL, ;+, '", ←, →
-    [{l:'CTRL',k:'Control',c:'key-special key-w-1h'},
-     {l:'A',k:'a'},{l:'S',k:'s'},{l:'D',k:'d'},{l:'F',k:'f'},{l:'G',k:'g'},
-     {l:'H',k:'h'},{l:'J',k:'j'},{l:'K',k:'k'},{l:'L',k:'l'},
-     {l:'+',s:';',k:';'},{l:'"',s:"'",k:"'"},
-     {l:'←',k:'ArrowLeft',c:'key-special'},{l:'→',k:'ArrowRight',c:'key-special'}],
+    [
+      { l: 'CTRL', k: 'Control', c: 'key-special key-w-1h' },
+      { l: 'A', k: 'a' },
+      { l: 'S', k: 's' },
+      { l: 'D', k: 'd' },
+      { l: 'F', k: 'f' },
+      { l: 'G', k: 'g' },
+      { l: 'H', k: 'h' },
+      { l: 'J', k: 'j' },
+      { l: 'K', k: 'k' },
+      { l: 'L', k: 'l' },
+      { l: '+', s: ';', k: ';' },
+      { l: '"', s: "'", k: "'" },
+      { l: '←', k: 'ArrowLeft', c: 'key-special' },
+      { l: '→', k: 'ArrowRight', c: 'key-special' },
+    ],
 
     // Row 4: SHIFT, ZXCVBNM, ,< .> /?  + EXECUTE in place of right SHIFT
-    [{l:'SHIFT',k:'Shift',c:'key-special key-w-1h'},
-     {l:'Z',k:'z'},{l:'X',k:'x'},{l:'C',k:'c'},{l:'V',k:'v'},{l:'B',k:'b'},
-     {l:'N',k:'n'},{l:'M',k:'m'},
-     {l:'<',s:',',k:','},{l:'>',s:'.',k:'.'},{l:'?',s:'/',k:'/'},
-     {l:'EXECUTE',k:'Enter',c:'key-special key-w-execute'}],
+    [
+      { l: 'SHIFT', k: 'Shift', c: 'key-special key-w-1h' },
+      { l: 'Z', k: 'z' },
+      { l: 'X', k: 'x' },
+      { l: 'C', k: 'c' },
+      { l: 'V', k: 'v' },
+      { l: 'B', k: 'b' },
+      { l: 'N', k: 'n' },
+      { l: 'M', k: 'm' },
+      { l: '<', s: ',', k: ',' },
+      { l: '>', s: '.', k: '.' },
+      { l: '?', s: '/', k: '/' },
+      { l: 'EXECUTE', k: 'Enter', c: 'key-special key-w-execute' },
+    ],
 
     // Row 5: spacebar only (thick, centred)
-    [{l:'',k:' ',c:'key-w-space'}],
+    [{ l: '', k: ' ', c: 'key-w-space' }],
   ];
 
   function buildKeyboard() {
     const kb = document.getElementById('virtual-keyboard');
     if (!kb) return;
     kb.innerHTML = '';
-    KB_ROWS.forEach(row => {
+    KB_ROWS.forEach((row) => {
       const rowEl = document.createElement('div');
       rowEl.className = 'key-row';
-      row.forEach(k => {
+      row.forEach((k) => {
         const btn = document.createElement('button');
         btn.className = 'key ' + (k.c || 'key-w-1');
         btn.dataset.key = k.k;
         btn.innerHTML = k.s
           ? `<span class="key-shift">${k.l}</span><span class="key-main">${k.s}</span>`
           : `<span class="key-main">${k.l}</span>`;
-        btn.addEventListener('mousedown', e => {
+        btn.addEventListener('mousedown', (e) => {
           e.preventDefault();
           handleKey(k.k);
           btn.classList.add('pressed');
@@ -1513,56 +1703,92 @@
         return;
       }
     }
-    if (key === 'Enter') { submitInput(); return; }
+    if (key === 'Enter') {
+      submitInput();
+      return;
+    }
     // Click sound for every virtual-keyboard press (mirrors physical typing).
     playSample('keyboard');
-    if (key === 'Backspace') { input.value = input.value.slice(0,-1); }
-    else if (key === 'Escape') { input.value = ''; }
-    else if (['Tab','Shift','Control','Alt','Meta','Repeat','ArrowLeft','ArrowRight'].includes(key)) { /* ignore */ }
-    else if (key === ' ') { input.value += ' '; }
-    else { input.value += key; }
+    if (key === 'Backspace') {
+      input.value = input.value.slice(0, -1);
+    } else if (key === 'Escape') {
+      input.value = '';
+    } else if (
+      ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Repeat', 'ArrowLeft', 'ArrowRight'].includes(key)
+    ) {
+      /* ignore */
+    } else if (key === ' ') {
+      input.value += ' ';
+    } else {
+      input.value += key;
+    }
     input.focus();
   }
 
   function highlightKey(key) {
     const btn = document.querySelector(`[data-key="${key}"], [data-key="${key.toLowerCase()}"]`);
-    if (btn) { btn.classList.add('pressed'); setTimeout(()=>btn.classList.remove('pressed'),150); }
+    if (btn) {
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 150);
+    }
   }
 
   // ── SETTINGS ──
   function openSettings() {
-    if (failureLocked) { playSample('wrong'); return; }
+    if (failureLocked) {
+      playSample('wrong');
+      return;
+    }
     playSample('gear');
     const m = document.getElementById('settings-modal');
-    document.getElementById('settings-minutes').value = Math.round(totalSeconds/60);
+    document.getElementById('settings-minutes').value = Math.round(totalSeconds / 60);
     m.classList.add('open');
-    setTimeout(()=>document.getElementById('settings-minutes').focus(),30);
+    setTimeout(() => document.getElementById('settings-minutes').focus(), 30);
   }
-  function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+  function closeSettings() {
+    document.getElementById('settings-modal').classList.remove('open');
+  }
   function applySettings() {
     const v = parseInt(document.getElementById('settings-minutes').value);
-    if (isNaN(v)||v<1||v>999) return;
-    if (failureLocked) { closeSettings(); return; }
+    if (isNaN(v) || v < 1 || v > 999) return;
+    if (failureLocked) {
+      closeSettings();
+      return;
+    }
     closeSettings();
     const wasFailure = isFailure;
-    resetTimer(v*60);
+    resetTimer(v * 60);
     // Leave the "TIMER EXPIRED" screen, same as the reset command does.
-    if (wasFailure) { invalidAttempts = 0; setScreen('home'); }
+    if (wasFailure) {
+      invalidAttempts = 0;
+      setScreen('home');
+    }
     printResponse(`<span class="text-amber">&gt;: TIMER SET TO ${v} MINUTES.</span>`);
   }
 
   // ── MENU OVERLAY ──
-  function openMenu() { playSample('menu'); document.getElementById('menu-overlay').classList.add('open'); }
-  function closeMenu() { document.getElementById('menu-overlay').classList.remove('open'); }
+  function openMenu() {
+    playSample('menu');
+    document.getElementById('menu-overlay').classList.add('open');
+  }
+  function closeMenu() {
+    document.getElementById('menu-overlay').classList.remove('open');
+  }
 
   // ── MUTE TOGGLE ──
   // Persists across sessions in its own localStorage key so the user's
   // preference survives a timer reset / state wipe.
   function loadMutePref() {
-    try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { muted = false; }
+    try {
+      muted = localStorage.getItem(MUTE_KEY) === '1';
+    } catch (e) {
+      muted = false;
+    }
   }
   function saveMutePref() {
-    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {}
+    try {
+      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    } catch (e) {}
   }
   function refreshMuteButton() {
     const btn = document.getElementById('btn-mute');
@@ -1593,16 +1819,23 @@
     const el = document.getElementById('footer-copyright');
     if (!el) return;
     const now = new Date().getFullYear();
-    const span = now > COPYRIGHT_START_YEAR
-      ? COPYRIGHT_START_YEAR + '-' + now
-      : String(COPYRIGHT_START_YEAR);
+    const span =
+      now > COPYRIGHT_START_YEAR ? COPYRIGHT_START_YEAR + '-' + now : String(COPYRIGHT_START_YEAR);
     el.textContent = '© ' + span + ' Kiarash Farajzadehahary';
   }
 
   // ── FOOTER CLOCK ──
   function tickClock() {
     const el = document.getElementById('footer-time');
-    if (el) el.textContent = new Date().toLocaleString('en-US',{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+    if (el)
+      el.textContent = new Date().toLocaleString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
   }
 
   // ── INIT ──
@@ -1612,7 +1845,7 @@
     loadMutePref();
     preloadSamples();
     refreshMuteButton();
-    renderTimeDirect(Math.floor(remaining/60), remaining%60);
+    renderTimeDirect(Math.floor(remaining / 60), remaining % 60);
     if (remaining <= WARN_AT && remaining > 0 && !isFailure) {
       document.getElementById('flip-clock').classList.add('timer-alarm');
     }
@@ -1628,7 +1861,7 @@
         const tile = document.getElementById(id);
         if (tile) {
           tile.classList.add(GLYPH_TILE_CLASSES[i], GLYPH_SIZE_CLASSES[i]);
-          tile.querySelectorAll('.digit-text').forEach(el => el.textContent = GLYPH_CHARS[i]);
+          tile.querySelectorAll('.digit-text').forEach((el) => (el.textContent = GLYPH_CHARS[i]));
           flapState[TILE_KEYS[i]] = GLYPH_CHARS[i];
         }
       });
@@ -1642,14 +1875,19 @@
       if (soundEnabled) return;
       soundEnabled = true;
       // Prime each Audio element so subsequent .play() calls are gesture-free.
-      Object.values(samples).forEach(s => {
-        s.pool.forEach(a => {
+      Object.values(samples).forEach((s) => {
+        s.pool.forEach((a) => {
           const origVol = a.volume;
           a.volume = 0;
           const p = a.play();
           if (p && typeof p.then === 'function') {
-            p.then(() => { a.pause(); a.currentTime = 0; a.volume = origVol; })
-             .catch(() => { a.volume = origVol; });
+            p.then(() => {
+              a.pause();
+              a.currentTime = 0;
+              a.volume = origVol;
+            }).catch(() => {
+              a.volume = origVol;
+            });
           } else {
             a.pause();
             a.currentTime = 0;
@@ -1662,14 +1900,18 @@
       // Kick off any loop appropriate for current remaining time.
       updateAudioLoops();
     }
-    document.addEventListener('click', function onFirst() {
-      enableSound();
-      document.removeEventListener('click', onFirst);
-    }, {once:true});
+    document.addEventListener(
+      'click',
+      function onFirst() {
+        enableSound();
+        document.removeEventListener('click', onFirst);
+      },
+      { once: true },
+    );
     document.getElementById('sound-prompt').addEventListener('click', enableSound);
 
     // ── Delegated click handler ──
-    document.addEventListener('click', e => {
+    document.addEventListener('click', (e) => {
       const t = e.target;
 
       // Skip in-flight typewriter when user clicks anywhere on the monitor
@@ -1693,18 +1935,42 @@
       }
 
       // Settings
-      if (t.id === 'btn-settings') { openSettings(); return; }
-      if (t.id === 'btn-settings-cancel') { closeSettings(); return; }
-      if (t.id === 'btn-settings-apply') { applySettings(); return; }
-      if (t.id === 'settings-modal' && t === e.currentTarget) { closeSettings(); return; }
+      if (t.id === 'btn-settings') {
+        openSettings();
+        return;
+      }
+      if (t.id === 'btn-settings-cancel') {
+        closeSettings();
+        return;
+      }
+      if (t.id === 'btn-settings-apply') {
+        applySettings();
+        return;
+      }
+      if (t.id === 'settings-modal' && t === e.currentTarget) {
+        closeSettings();
+        return;
+      }
 
       // Mute toggle
-      if (t.id === 'btn-mute') { toggleMute(); return; }
+      if (t.id === 'btn-mute') {
+        toggleMute();
+        return;
+      }
 
       // Menu
-      if (t.id === 'btn-menu') { openMenu(); return; }
-      if (t.id === 'menu-close') { closeMenu(); return; }
-      if (t.id === 'menu-overlay' && t === e.currentTarget) { closeMenu(); return; }
+      if (t.id === 'btn-menu') {
+        openMenu();
+        return;
+      }
+      if (t.id === 'menu-close') {
+        closeMenu();
+        return;
+      }
+      if (t.id === 'menu-overlay' && t === e.currentTarget) {
+        closeMenu();
+        return;
+      }
 
       // Nav buttons (menu)
       const navEl = t.closest('[data-nav]');
@@ -1716,17 +1982,24 @@
 
       // Station buttons in menu overlay
       const stBtn = t.closest('.menu-station-btn');
-      if (stBtn) { showStationModal(stBtn.dataset.station); return; }
+      if (stBtn) {
+        showStationModal(stBtn.dataset.station);
+        return;
+      }
 
       // Station modal close
-      if (t.id === 'station-modal-close') { document.getElementById('station-modal').classList.remove('open'); return; }
-      if (t.id === 'station-modal') { document.getElementById('station-modal').classList.remove('open'); return; }
-
-
+      if (t.id === 'station-modal-close') {
+        document.getElementById('station-modal').classList.remove('open');
+        return;
+      }
+      if (t.id === 'station-modal') {
+        document.getElementById('station-modal').classList.remove('open');
+        return;
+      }
     });
 
     // Physical keyboard
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', (e) => {
       highlightKey(e.key);
       const inp = document.getElementById('code-input');
       const typingInInput = inp && document.activeElement === inp;
@@ -1752,7 +2025,10 @@
       }
       // Enter submits if input focused
       if (e.key === 'Enter') {
-        if (typingInInput) { e.preventDefault(); submitInput(); }
+        if (typingInInput) {
+          e.preventDefault();
+          submitInput();
+        }
       }
       if (e.key === 'Escape') {
         const menuOpen = document.getElementById('menu-overlay').classList.contains('open');
@@ -1773,19 +2049,19 @@
     });
 
     // Settings enter key
-    document.getElementById('settings-minutes').addEventListener('keydown', e => {
+    document.getElementById('settings-minutes').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') applySettings();
     });
   }
 
   // Map station display name (from data-station) → logo filename.
   const STATION_LOGOS = {
-    'Flame':         'assets/Logo_TheFlame.png',
-    'Hydra':         'assets/Logo_TheHydra.png',
-    'Arrow':         'assets/Logo_TheArrow.png',
-    'Pearl':         'assets/Logo_ThePearl.png',
+    Flame: 'assets/Logo_TheFlame.png',
+    Hydra: 'assets/Logo_TheHydra.png',
+    Arrow: 'assets/Logo_TheArrow.png',
+    Pearl: 'assets/Logo_ThePearl.png',
     'Looking Glass': 'assets/Logo_LookingGlass.png',
-    'Orchid':        'assets/Logo_TheOrchid.png',
+    Orchid: 'assets/Logo_TheOrchid.png',
   };
 
   function showStationModal(name) {

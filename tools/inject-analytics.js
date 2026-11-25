@@ -48,7 +48,7 @@ for (const file of htmlFiles(ROOT)) {
 
   const out = src.replace(
     '</head>',
-    `\n  <!-- Google Analytics — measurement ID lives only in analytics.js -->\n  ${TAG}\n</head>`
+    `\n  <!-- Google Analytics — measurement ID lives only in analytics.js -->\n  ${TAG}\n</head>`,
   );
   fs.writeFileSync(file, out);
   console.log(`add   ${rel}`);

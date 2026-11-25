@@ -36,30 +36,32 @@ const TYPES = {
   '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4',
   '.xml': 'application/xml',
-  '.txt': 'text/plain; charset=utf-8'
+  '.txt': 'text/plain; charset=utf-8',
 };
 
-http.createServer((req, res) => {
-  const u = url.parse(req.url, true);
+http
+  .createServer((req, res) => {
+    const u = url.parse(req.url, true);
 
-  let p = decodeURIComponent(u.pathname);
-  if (p.indexOf(BASE) === 0) p = p.slice(BASE.length);
-  if (p === '' || p === '/') p = '/index.html';
+    let p = decodeURIComponent(u.pathname);
+    if (p.indexOf(BASE) === 0) p = p.slice(BASE.length);
+    if (p === '' || p === '/') p = '/index.html';
 
-  const file = path.join(ROOT, p);
-  if (file.indexOf(ROOT) !== 0) {
-    res.writeHead(403);
-    return res.end('forbidden');
-  }
+    const file = path.join(ROOT, p);
+    if (file.indexOf(ROOT) !== 0) {
+      res.writeHead(403);
+      return res.end('forbidden');
+    }
 
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    const nf = path.join(ROOT, '404.html');
-    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(fs.existsSync(nf) ? fs.readFileSync(nf) : 'not found');
-  }
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      const nf = path.join(ROOT, '404.html');
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(fs.existsSync(nf) ? fs.readFileSync(nf) : 'not found');
+    }
 
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => {
-  console.log('LOSTimer preview: http://localhost:' + PORT + BASE + '/');
-});
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  })
+  .listen(PORT, () => {
+    console.log('LOSTimer preview: http://localhost:' + PORT + BASE + '/');
+  });
