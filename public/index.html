@@ -49,8 +49,9 @@
       content="LOSTimer — The Swan Station countdown terminal, with the numbers 4 8 15 16 23 42."
     />
 
-    <!-- Google Analytics — measurement ID lives only in analytics.js -->
-    <script async src="analytics.js"></script>
+    <!-- Cookie bar: Google Analytics loads only after the visitor accepts -->
+    <script src="measurement-id.js"></script>
+    <script src="consent.js" defer></script>
   </head>
   <body>
     <!-- DYNAMIC BACKGROUND — SIMPLIFIED HATCH WALLS -->
@@ -213,6 +214,7 @@
             <div class="menu-link-group-title">ABOUT</div>
             <button data-nav="about" class="menu-nav-btn">About</button>
             <button data-nav="faq" class="menu-nav-btn">FAQ</button>
+            <button type="button" class="menu-nav-btn" data-consent-open>Cookie settings</button>
           </div>
         </div>
 
@@ -345,7 +347,10 @@
       <footer>
         <span id="footer-copyright">© 2026 Kiarash Farajzadehahary</span>
         <span id="footer-time">—</span>
-        <span>No ads, no sign-up · Namaste.</span>
+        <span
+          >No ads, no sign-up · Namaste. ·
+          <button type="button" class="footer-link" data-consent-open>Cookie settings</button></span
+        >
       </footer>
     </div>
 

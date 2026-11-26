@@ -56,8 +56,9 @@
       }
     </style>
 
-    <!-- Google Analytics — measurement ID lives only in analytics.js -->
-    <script async src="analytics.js"></script>
+    <!-- Cookie bar: Google Analytics loads only after the visitor accepts -->
+    <script src="measurement-id.js"></script>
+    <script src="consent.js" defer></script>
   </head>
   <body>
     <!-- DYNAMIC BACKGROUND — SIMPLIFIED HATCH WALLS -->
@@ -140,7 +141,10 @@
       <footer>
         <span>ERROR 404</span>
         <span>&mdash;</span>
-        <span>No ads, no sign-up · Namaste.</span>
+        <span
+          >No ads, no sign-up · Namaste. ·
+          <button type="button" class="footer-link" data-consent-open>Cookie settings</button></span
+        >
       </footer>
     </div>
   </body>
