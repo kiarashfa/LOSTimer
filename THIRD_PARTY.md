@@ -11,6 +11,7 @@ The fonts are self-hosted in `public/fonts/`, so the site makes no request to a 
 | Oswald (600, 700) | OFL-1.1 | [googlefonts/OswaldFont](https://github.com/googlefonts/OswaldFont) |
 | Share Tech Mono (400) | OFL-1.1 | Carrois Type Design, Ralph du Carrois |
 | VT323 (400) | OFL-1.1 | The VT323 Project Authors |
+| Noto Sans Egyptian Hieroglyphs (400) | OFL-1.1 | [notofonts/egyptian-hieroglyphs](https://github.com/notofonts/egyptian-hieroglyphs) |
 
 ## Data and services
 
@@ -23,6 +24,12 @@ The fonts are self-hosted in `public/fonts/`, so the site makes no request to a 
 ### LOST
 
 The orientation film clip (`public/assets/orientation.mp4`) and the seven DHARMA Initiative station logos (`public/assets/Logo_*.png`) are taken from or based on ABC's television series LOST (2004 to 2010). The site's About screen credits LOST (J.J. Abrams and Damon Lindelof), the DHARMA Initiative (for the clip and the octagons), [Lostpedia](https://lostpedia.fandom.com/) (for reference material) and Michael Giacchino's score (as inspiration).
+
+The sound effects (`public/soundfx/*.mp3`) are taken from the LOST series.
+
+The background images (`public/assets/Background.jpg` and `Background-mobile.jpg`) are original work by the author.
+
+The favicons (`public/favicons/*`) are derived from the DHARMA Initiative station logo above, under the same LOST note.
 
 LOSTimer is an unofficial fan tribute. It is not affiliated with, endorsed by, or sponsored by ABC, Disney, Bad Robot, or the creators of LOST. All trademarks, character names, station names and copyrights belong to their respective owners, and no license to this material is granted.
 
@@ -41,6 +48,7 @@ LOSTimer is an unofficial fan tribute. It is not affiliated with, endorsed by, o
 Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
 Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'
 Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/egyptian-hieroglyphs)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
