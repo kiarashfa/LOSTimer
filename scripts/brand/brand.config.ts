@@ -17,7 +17,7 @@ export default {
   primary: '#2fe34a',
   secondary: '#e8a020',
   // The icon tile shown on the card.
-  icon: 'public/favicons/android-chrome-512x512.png',
+  icon: 'public/icon-512.png',
   bodyFont: 'Mono',
   fonts: [
     { family: 'Oswald', file: 'scripts/brand/fonts/oswald-700-normal.woff2', weight: 700 },

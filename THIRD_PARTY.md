@@ -29,7 +29,7 @@ The sound effects (`public/soundfx/*.mp3`) are taken from the LOST series.
 
 The background images (`public/assets/Background.jpg` and `Background-mobile.jpg`) are original work by the author.
 
-The favicons (`public/favicons/*`) are derived from the DHARMA Initiative station logo above, under the same LOST note.
+The favicon and app icons (`public/favicon.ico`, `public/apple-touch-icon.png` and the `public/icon-*.png` files) are derived from the DHARMA Initiative station logo above, under the same LOST note.
 
 LOSTimer is an unofficial fan tribute. It is not affiliated with, endorsed by, or sponsored by ABC, Disney, Bad Robot, or the creators of LOST. All trademarks, character names, station names and copyrights belong to their respective owners, and no license to this material is granted.
 
