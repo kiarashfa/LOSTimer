@@ -10,8 +10,11 @@
        page still styles correctly at /LOSTimer/a/b/c. -->
     <base href="/LOSTimer/" />
 
-    <title>404 — Record Not Found · LOSTimer</title>
-    <meta name="description" content="This page was not found at the Swan Station." />
+    <title>Not found · LOSTimer</title>
+    <meta
+      name="description"
+      content="There is no page at this address. It was not found at the Swan Station."
+    />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#000000" />
 
@@ -24,39 +27,37 @@
     <style>
       /* Page-specific: centre the lone monitor, and let the screen grow to fit
        its short fixed message instead of hiding the link below the fold. */
-      .center-col {
+      .nf {
         justify-content: center;
       }
-      .monitor-screen {
+      .nf-screen {
         height: auto;
         min-height: 300px;
       }
-      .notfound-code {
+      .nf-code {
         font-family: var(--font-vt);
         font-size: 3rem;
+        font-weight: 400;
+        margin: 0;
         line-height: 1;
         color: var(--amber);
         letter-spacing: 6px;
         text-shadow: 0 0 12px rgba(255, 170, 0, 0.45);
       }
       /* A drawn rule, so it never wraps to a second line on narrow screens. */
-      .notfound-rule {
+      .nf-rule {
         height: 1px;
         background: rgba(0, 119, 0, 0.7);
         margin: 10px 0 4px;
       }
-      .notfound-link {
+      .nf-link {
         color: var(--amber) !important;
         text-decoration: none;
       }
-      .notfound-link:hover {
+      .nf-link:hover {
         color: var(--green-bright) !important;
       }
     </style>
-
-    <!-- Cookie bar: Google Analytics loads only after the visitor accepts -->
-    <script src="measurement-id.js"></script>
-    <script src="consent.js" defer></script>
   </head>
   <body>
     <!-- DYNAMIC BACKGROUND — SIMPLIFIED HATCH WALLS -->
@@ -88,19 +89,19 @@
       </header>
 
       <div class="main-layout">
-        <main class="center-col">
+        <main class="center-col nf">
           <div class="station-stack">
             <div class="monitor-wrap">
               <div class="monitor-outer">
                 <div class="monitor-inner-bezel">
-                  <div class="monitor-screen">
+                  <div class="monitor-screen nf-screen">
                     <div class="screen-scroll">
-                      <div class="screen-content">
-                        <span class="screen-line notfound-code">404</span>
+                      <div class="screen-content nf-text">
+                        <h1 class="screen-line nf-code">404</h1>
                         <span class="screen-line text-amber"
                           >// RECORD NOT FOUND — STATION 3 //</span
                         >
-                        <span class="screen-line notfound-rule" aria-hidden="true"></span>
+                        <span class="screen-line nf-rule" aria-hidden="true"></span>
                         <span class="screen-line">&nbsp;</span>
                         <span class="screen-line"
                           ><span class="screen-prompt">&gt;:</span> QUERY RETURNED NO RESULTS.</span
@@ -118,7 +119,7 @@
                         >
                         <span class="screen-line">&nbsp;</span>
                         <span class="screen-line"
-                          ><a class="notfound-link" href="./"
+                          ><a class="nf-link" href="./"
                             >[ RETURN TO THE STATION AND PUSH THE BUTTON ]</a
                           ></span
                         >
@@ -145,5 +146,9 @@
         >
       </footer>
     </div>
+
+    <!-- Cookie bar: Google Analytics loads only after the visitor accepts -->
+    <script src="measurement-id.js"></script>
+    <script src="consent.js"></script>
   </body>
 </html>
