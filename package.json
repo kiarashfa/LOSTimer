@@ -1,5 +1,6 @@
 {
   "name": "lostimer",
+  "version": "1.1.0",
   "private": true,
   "description": "A functional countdown timer and fan tribute to the Swan Station from LOST.",
   "engines": {
