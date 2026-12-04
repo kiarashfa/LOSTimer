@@ -1002,7 +1002,7 @@
     // caret (styled via #code-input { caret-color: var(--green); }) acts as
     // the visible cursor while the user types.
     return `<div class="term-input-row">
-      <span class="input-prompt">&gt;:</span> <input type="text" id="code-input"
+      <span class="input-prompt">&gt;:</span> <input type="text" id="code-input" aria-label="Enter code"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
         maxlength="40">
     </div>
@@ -1692,6 +1692,7 @@
         const btn = document.createElement('button');
         btn.className = 'key ' + (k.c || 'key-w-1');
         btn.dataset.key = k.k;
+        if (k.k === ' ') btn.setAttribute('aria-label', 'Space');
         btn.innerHTML = k.s
           ? `<span class="key-shift">${k.l}</span><span class="key-main">${k.s}</span>`
           : `<span class="key-main">${k.l}</span>`;
