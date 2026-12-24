@@ -359,8 +359,8 @@ input {
 
 /* Dharma SVG logo in top bar */
 .dharma-logo {
-  width: 56px;
-  height: 56px;
+  width: 50px;
+  height: 50px;
   flex-shrink: 0;
   object-fit: contain;
 }
